@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""make.fun entry: The Daily Solana Research Formula
+
+Running this program emits the prepared entry text exactly, on stdout and
+(best effort) to /output/entry.txt for program/v1 harnesses.
+"""
+
+import os
+import sys
+
+ENTRY_TEXT = '# The Daily Solana Research Formula\n\n**One-line formula:**\n`SIGNALS = Price(Pyth) + Flow(Birdeye/Jupiter) + Wallets(Helius) + Leverage(CoinGlass) + Fundamentals(DeFiLlama/Artemis) → score each against fixed thresholds → alert only on tier change, deduplicated by (signal, asset, day).`\n\n## 1. Data the loop reads (named sources only)\n\n| Layer | Source | What it pulls |\n|---|---|---|\n| Price | Pyth Network SOL/USD feed + Switchboard as cross-check | SOL spot, 1h/24h change, feed confidence interval |\n| DEX flow | Birdeye API + Jupiter quote volume | SOL and top-20 Solana token volume, new-pool count, top gainers by real volume |\n| On-chain wallets | Helius webhooks + Helius parsed history | Transfers ≥ $1M, known smart-money and exchange wallets, stake/unstake events |\n| Leverage | CoinGlass (SOL) | Funding rate, open interest, long/short ratio, liquidation clusters |\n| Fundamentals | DeFiLlama + Artemis | Solana chain TVL, DEX volume, stablecoin supply on Solana, daily active addresses, fees/revenue |\n| Sentiment (last, weakest) | X/Twitter search via official API, fixed query list | Mention velocity for $SOL and the top-5 ecosystem tickers only — never used alone |\n\n## 2. Daily check order (runs 07:00 UTC, before EU/US overlap)\n\n1. **Health first:** confirm every feed is fresh (< 5 min old). A stale feed aborts the run and sends a "data broken" alert instead of a market alert.\n2. **Price state:** SOL vs its 7-day and 30-day ranges; is today a range day, breakout day, or flush day?\n3. **Leverage state:** funding, OI change, liquidation clusters — is the book crowded long, crowded short, or neutral?\n4. **Flow confirmation:** DEX volume and stablecoin supply — does real flow agree with the price move?\n5. **Wallet events:** any ≥ $1M moves to/from exchanges or by tracked smart-money wallets in the last 24h.\n6. **Fundamentals drift:** TVL, fees, active addresses vs their 7-day averages (slow variables; context, not triggers).\n7. **Sentiment overlay:** mention velocity z-score; used only to upgrade or downgrade an existing signal, never to create one.\n\n## 3. Signal thresholds (noise vs worth acting on)\n\nA signal fires only when a threshold is crossed, not on any movement:\n\n- **Price:** |SOL 24h move| ≥ 4%, or a daily close outside the prior 7-day range.\n- **Funding:** SOL perpetual funding ≥ +0.05%/8h (crowded long) or ≤ −0.03%/8h (crowded short), sustained for 2 consecutive funding periods.\n- **Open interest:** OI change ≥ +10% in 24h while price moves < 2% (leverage building without direction = squeeze risk).\n- **Flow:** Solana DEX volume ≥ 1.5× its 7-day average, or stablecoin supply on Solana changes by ≥ 1% in 24h.\n- **Wallets:** single transfer ≥ $5M to an exchange (sell-pressure watch) or ≥ 3 tracked smart-money wallets buying the same token within 6h.\n- **Fundamentals:** chain TVL change ≥ ±3% in 24h or fees ≥ 2× the 7-day average (regime change, reported weekly unless extreme).\n\nScoring: each fired signal = 1 point; price + leverage agreeing = +1 bonus. **Score 0–1: log only. Score 2: digest item. Score ≥ 3: immediate alert.**\n\n## 4. Alert routing and de-duplication\n\n- **Immediate alerts** (score ≥ 3, or any single extreme: |move| ≥ 8%, liquidation cascade > $50M/hour): pushed to a private Telegram channel via bot, one message, format: `TIER / signal list / SOL price / invalidation ("this matters unless …")`.\n- **Daily digest** (score 2 items + fundamentals drift): one message at 08:00 UTC to the same channel, plus a dated Markdown note appended to a research log.\n- **De-duplication:** every alert is keyed by `(signal_type, asset, UTC date)` in a small state file; a signal already alerted today cannot re-fire unless its tier increases. Cooldown of 6 hours per signal type after any alert. A signal must reset below its threshold before it can fire again (hysteresis), so a value hovering at the line produces one alert, not twenty.\n- **Quiet-day rule:** if the score is 0, the loop posts exactly one line — "no signal" — to the log and nothing to Telegram. A loop that is silent on a quiet Sunday and loud only on a violent day is the whole point.\n\n## 5. Weekly self-check (Fridays, 07:30 UTC)\n\nThe loop grades last week\'s alerts: did price move ≥ 3% in the signalled direction within 48h? Hit rate and false-alarm count go into the log; any signal type with 3 straight false alarms gets its threshold raised by 25% and a note explaining why.\n'
+
+
+def main() -> None:
+    try:
+        os.makedirs("/output", exist_ok=True)
+        with open("/output/entry.txt", "w", encoding="utf-8") as f:
+            f.write(ENTRY_TEXT)
+    except OSError:
+        pass
+    sys.stdout.write(ENTRY_TEXT)
+
+
+if __name__ == "__main__":
+    main()
